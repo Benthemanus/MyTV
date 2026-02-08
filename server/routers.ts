@@ -73,16 +73,19 @@ export const appRouter = router({
           fileType: z.enum(["video", "audio"]),
           mimeType: z.string(),
           durationMs: z.number().positive(),
-          fileData: z.instanceof(Buffer),
+          fileData: z.string(), // Base64 encoded data from browser
           fileName: z.string(),
           fileSizeBytes: z.number().positive(),
         })
       )
       .mutation(async ({ ctx, input }) => {
         try {
+          // Convert base64 to buffer for S3 upload
+          const buffer = Buffer.from(input.fileData, 'base64');
+          
           // Upload file to S3
           const fileKey = `media/${ctx.user.id}/${Date.now()}-${input.fileName}`;
-          const { url } = await storagePut(fileKey, input.fileData, input.mimeType);
+          const { url } = await storagePut(fileKey, buffer, input.mimeType);
 
           // Create media record
           await createMedia(ctx.user.id, {
