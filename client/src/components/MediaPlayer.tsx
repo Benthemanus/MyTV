@@ -31,7 +31,7 @@ export default function MediaPlayer({ channel }: MediaPlayerProps) {
   const playerRef = useRef<HTMLVideoElement | HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [currentTime, setCurrentTime] = useState(channel.currentPosition.positionInMediaMs / 1000);
-  const recordWatchMutation = trpc.playback.recordWatch.useMutation();
+  const recordWatchMutation = trpc.viewing.recordWatch.useMutation();
 
   const currentMedia = channel.mediaList[channel.currentPosition.currentMediaIndex]?.media;
   const isVideo = currentMedia?.fileType === "video";
@@ -57,7 +57,7 @@ export default function MediaPlayer({ channel }: MediaPlayerProps) {
       recordWatchMutation.mutate({
         channelId: channel.id,
         mediaId: currentMedia.id,
-        watchedDurationMs: 5000, // Record 5 seconds of watch time
+        watchTimeMs: 5000, // Record 5 seconds of watch time
       });
     }, 5000);
 

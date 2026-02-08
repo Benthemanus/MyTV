@@ -2,8 +2,8 @@ import { trpc } from "@/lib/trpc";
 import { Loader2 } from "lucide-react";
 
 export default function AnalyticsDashboard() {
-  const { data: analytics, isLoading } = trpc.analytics.get.useQuery();
-  const { data: viewingHistory } = trpc.playback.getHistory.useQuery();
+  const { data: analytics, isLoading } = trpc.viewing.getAnalytics.useQuery();
+  const { data: viewingHistory } = trpc.viewing.getHistory.useQuery();
 
   const formatTime = (ms: number): string => {
     const totalSeconds = Math.floor(ms / 1000);
@@ -69,7 +69,7 @@ export default function AnalyticsDashboard() {
         </h3>
         {viewingHistory && viewingHistory.length > 0 ? (
           <div className="space-y-2 max-h-48 overflow-y-auto">
-            {viewingHistory.slice(0, 10).map((entry, idx) => (
+            {viewingHistory.slice(0, 10).map((entry: any, idx: number) => (
               <div
                 key={idx}
                 className="text-xs text-muted-foreground font-mono border-b border-cyan-400/10 pb-2"

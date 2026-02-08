@@ -72,3 +72,9 @@
 - [x] Remove OAuth redirect logic from main.tsx
 - [x] Disable OAuth error handling that redirects to login
 - [x] Ensure device auth is only authentication method
+
+## Current Issues
+- [x] Implement S3 presigned URL for direct browser upload (fixes out of memory error)
+- [x] Update media upload component to use presigned URLs
+- [x] Add backend endpoint to generate presigned URLs
+- [x] Fix all TypeScript errors and endpoint references

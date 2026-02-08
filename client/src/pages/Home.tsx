@@ -16,7 +16,7 @@ export default function Home() {
     enabled: isAuthenticated,
   });
 
-  const { data: channelDetail, isLoading: detailLoading } = trpc.channels.getDetail.useQuery(
+  const { data: channelDetail, isLoading: detailLoading } = trpc.channels.getPlaybackInfo.useQuery(
     { channelId: selectedChannelId! },
     { enabled: isAuthenticated && selectedChannelId !== null }
   );
@@ -127,7 +127,11 @@ export default function Home() {
           {/* Player */}
           <div className="lg:col-span-2">
             {selectedChannelId && channelDetail ? (
-              <MediaPlayer channel={channelDetail} />
+              <MediaPlayer channel={{
+                ...channelDetail.channel,
+                mediaList: channelDetail.mediaList.map(cm => ({ media: cm.media })),
+                currentPosition: channelDetail.currentPosition,
+              }} />
             ) : (
               <div className="player-container flex items-center justify-center">
                 <div className="text-center">

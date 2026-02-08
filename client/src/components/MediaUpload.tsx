@@ -14,7 +14,9 @@ export default function MediaUpload({ onSuccess }: MediaUploadProps) {
   const [description, setDescription] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadMutation = trpc.media.upload.useMutation();
+  
+  const getPresignedUrlMutation = trpc.media.getPresignedUrl.useMutation();
+  const createFromUrlMutation = trpc.media.createFromUrl.useMutation();
   const createChannelMutation = trpc.channels.create.useMutation();
   const { refetch: refetchMedia } = trpc.media.list.useQuery();
 
@@ -83,71 +85,76 @@ export default function MediaUpload({ onSuccess }: MediaUploadProps) {
     setIsUploading(true);
 
     try {
-      // Convert file to base64
-      const reader = new FileReader();
+      const fileType = selectedFile.type.startsWith("video/") ? "video" : "audio";
 
-      reader.onload = async () => {
-        try {
-          const base64Data = reader.result as string;
-          const fileType = selectedFile.type.startsWith("video/") ? "video" : "audio";
+      // Step 1: Get presigned URL from backend
+      const presignedResult = await getPresignedUrlMutation.mutateAsync({
+        fileName: selectedFile.name,
+        mimeType: selectedFile.type,
+      });
 
-          // Extract duration from media
-          const durationMs = await extractMediaDuration(selectedFile);
+      if (!presignedResult.success) {
+        throw new Error("Failed to get presigned URL");
+      }
 
-          // Upload media
-          const uploadResult = await uploadMutation.mutateAsync({
-            title,
-            description,
-            fileType,
-            mimeType: selectedFile.type,
-            durationMs,
-            fileData: base64Data,
-            fileName: selectedFile.name,
-            fileSizeBytes: selectedFile.size,
-          });
+      // Step 2: Upload file directly to S3 using presigned URL
+      const uploadResponse = await fetch(presignedResult.url, {
+        method: "PUT",
+        headers: {
+          "Content-Type": selectedFile.type,
+        },
+        body: selectedFile,
+      });
 
-          if (uploadResult.success) {
-            // Refetch media list to get the new media ID
-            const { data: mediaList } = await refetchMedia();
-            const uploadedMedia = mediaList?.[mediaList.length - 1];
-            
-            if (uploadedMedia) {
-              // Create a channel for this media
-              await createChannelMutation.mutateAsync({
-                name: title,
-                description,
-                channelType: "individual",
-                mediaIds: [uploadedMedia.id],
-              });
-            }
+      if (!uploadResponse.ok) {
+        throw new Error(`S3 upload failed: ${uploadResponse.statusText}`);
+      }
 
-            toast.success("Media uploaded and channel created!");
-            setSelectedFile(null);
-            setTitle("");
-            setDescription("");
+      // Step 3: Extract media duration
+      const durationMs = await extractMediaDuration(selectedFile);
 
-            if (onSuccess) {
-              onSuccess();
-            }
-          }
-        } catch (error) {
-          console.error("Upload error:", error);
-          toast.error("Failed to upload media");
-        } finally {
-          setIsUploading(false);
-        }
-      };
+      // Step 4: Create media record in database
+      const createResult = await createFromUrlMutation.mutateAsync({
+        title,
+        description,
+        fileType,
+        mimeType: selectedFile.type,
+        durationMs,
+        fileKey: presignedResult.key,
+        fileUrl: presignedResult.url.split("?")[0], // Remove query params from URL
+        fileSizeBytes: selectedFile.size,
+      });
 
-      reader.onerror = () => {
-        console.error("File read error");
-        toast.error("Failed to read file");
-        setIsUploading(false);
-      };
+      if (!createResult.success) {
+        throw new Error("Failed to create media record");
+      }
 
-      reader.readAsDataURL(selectedFile);
+      // Step 5: Refetch media list to get the new media ID
+      const { data: mediaList } = await refetchMedia();
+      const uploadedMedia = mediaList?.[mediaList.length - 1];
+
+      if (uploadedMedia) {
+        // Step 6: Create a channel for this media
+        await createChannelMutation.mutateAsync({
+          name: title,
+          description,
+          channelType: "individual",
+          mediaIds: [uploadedMedia.id],
+        });
+      }
+
+      toast.success("Media uploaded and channel created!");
+      setSelectedFile(null);
+      setTitle("");
+      setDescription("");
+
+      if (onSuccess) {
+        onSuccess();
+      }
     } catch (error) {
       console.error("Upload error:", error);
-      toast.error("Failed to upload media");
+      toast.error(error instanceof Error ? error.message : "Failed to upload media");
+    } finally {
       setIsUploading(false);
     }
   };

@@ -24,7 +24,7 @@ const DeviceAuthContext = createContext<DeviceAuthContextType | undefined>(undef
 export function DeviceAuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const authenticateMutation = trpc.auth.authenticateDevice.useMutation();
+  const authenticateMutation = trpc.device.authenticate.useMutation();
 
   useEffect(() => {
     const authenticate = async () => {

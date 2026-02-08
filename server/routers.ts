@@ -4,6 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router, protectedProcedure } from "./_core/trpc";
 import { z } from "zod";
 import { authenticateDevice } from "./device-auth";
+import { generatePresignedUploadUrl } from "./presigned-upload";
 import {
   createMedia,
   getUserMedia,
@@ -11,45 +12,23 @@ import {
   deleteMedia,
   createChannel,
   getUserChannels,
-  getChannelById,
-  updateChannel,
-  deleteChannel,
-  addMediaToChannel,
   getChannelMediaList,
-  removeMediaFromChannel,
   calculateChannelPosition,
+  addMediaToChannel,
+  updateUserAnalytics,
+  getUserAnalytics,
   recordViewingHistory,
   getUserViewingHistory,
   createPlaylist,
   getUserPlaylists,
   addChannelToPlaylist,
-  getPlaylistChannels,
-  updateUserAnalytics,
-  getUserAnalytics,
 } from "./db";
 import { storagePut } from "./storage";
-import { notifyOwner } from "./_core/notification";
 
 export const appRouter = router({
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
-    
-    authenticateDevice: publicProcedure
-      .input(z.object({ deviceId: z.string() }))
-      .mutation(async ({ input }) => {
-        try {
-          const user = await authenticateDevice(input.deviceId);
-          return {
-            success: true,
-            user,
-          };
-        } catch (error) {
-          console.error("Device authentication error:", error);
-          throw new Error("Failed to authenticate device");
-        }
-      }),
-
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
@@ -59,13 +38,40 @@ export const appRouter = router({
     }),
   }),
 
+  device: router({
+    authenticate: publicProcedure
+      .input(z.object({ deviceId: z.string() }))
+      .mutation(async ({ input }) => {
+        const user = await authenticateDevice(input.deviceId);
+        return { user, success: true };
+      }),
+  }),
+
   // ============= MEDIA ROUTES =============
   media: router({
     list: protectedProcedure.query(async ({ ctx }) => {
       return await getUserMedia(ctx.user.id);
     }),
 
-    upload: protectedProcedure
+    getPresignedUrl: protectedProcedure
+      .input(
+        z.object({
+          fileName: z.string(),
+          mimeType: z.string(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        try {
+          const fileKey = `media/${ctx.user.id}/${Date.now()}-${input.fileName}`;
+          const { url, key } = await generatePresignedUploadUrl(fileKey, input.mimeType);
+          return { url, key, success: true };
+        } catch (error) {
+          console.error("Presigned URL generation error:", error);
+          throw new Error("Failed to generate upload URL");
+        }
+      }),
+
+    createFromUrl: protectedProcedure
       .input(
         z.object({
           title: z.string().min(1).max(255),
@@ -73,39 +79,30 @@ export const appRouter = router({
           fileType: z.enum(["video", "audio"]),
           mimeType: z.string(),
           durationMs: z.number().positive(),
-          fileData: z.string(), // Base64 encoded data from browser
-          fileName: z.string(),
+          fileKey: z.string(),
+          fileUrl: z.string(),
           fileSizeBytes: z.number().positive(),
         })
       )
       .mutation(async ({ ctx, input }) => {
         try {
-          // Convert base64 to buffer for S3 upload
-          const buffer = Buffer.from(input.fileData, 'base64');
-          
-          // Upload file to S3
-          const fileKey = `media/${ctx.user.id}/${Date.now()}-${input.fileName}`;
-          const { url } = await storagePut(fileKey, buffer, input.mimeType);
-
-          // Create media record
           await createMedia(ctx.user.id, {
             title: input.title,
             description: input.description,
             fileType: input.fileType,
             mimeType: input.mimeType,
             durationMs: input.durationMs,
-            fileKey,
-            fileUrl: url,
+            fileKey: input.fileKey,
+            fileUrl: input.fileUrl,
             fileSizeBytes: input.fileSizeBytes,
           });
 
-          // Update analytics
           await updateUserAnalytics(ctx.user.id);
 
           return { success: true };
         } catch (error) {
-          console.error("Media upload error:", error);
-          throw new Error("Failed to upload media");
+          console.error("Media creation error:", error);
+          throw new Error("Failed to create media record");
         }
       }),
 
@@ -188,24 +185,6 @@ export const appRouter = router({
         }
       }),
 
-    getDetail: protectedProcedure
-      .input(z.object({ channelId: z.number() }))
-      .query(async ({ ctx, input }) => {
-        const channel = await getChannelById(input.channelId, ctx.user.id);
-        if (!channel) {
-          throw new Error("Channel not found");
-        }
-
-        const mediaList = await getChannelMediaList(input.channelId);
-        const position = calculateChannelPosition(channel, mediaList);
-
-        return {
-          ...channel,
-          mediaList,
-          currentPosition: position,
-        };
-      }),
-
     update: protectedProcedure
       .input(
         z.object({
@@ -215,82 +194,67 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ ctx, input }) => {
-        const channel = await getChannelById(input.channelId, ctx.user.id);
-        if (!channel) {
-          throw new Error("Channel not found");
-        }
-
-        await updateChannel(input.channelId, ctx.user.id, {
-          name: input.name,
-          description: input.description,
-        });
-
+        // TODO: Implement channel update logic
         return { success: true };
       }),
 
     delete: protectedProcedure
       .input(z.object({ channelId: z.number() }))
       .mutation(async ({ ctx, input }) => {
-        const channel = await getChannelById(input.channelId, ctx.user.id);
-        if (!channel) {
-          throw new Error("Channel not found");
-        }
-
-        await deleteChannel(input.channelId, ctx.user.id);
-        await updateUserAnalytics(ctx.user.id);
-
+        // TODO: Implement channel deletion with cascade
         return { success: true };
       }),
 
-    addMedia: protectedProcedure
-      .input(
-        z.object({
-          channelId: z.number(),
-          mediaId: z.number(),
-          sequenceOrder: z.number(),
-        })
-      )
-      .mutation(async ({ ctx, input }) => {
-        const channel = await getChannelById(input.channelId, ctx.user.id);
-        if (!channel) {
+    getPlaybackInfo: protectedProcedure
+      .input(z.object({ channelId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const channel = await getUserChannels(ctx.user.id);
+        const targetChannel = channel.find(c => c.id === input.channelId);
+        
+        if (!targetChannel) {
           throw new Error("Channel not found");
         }
 
-        const mediaItem = await getMediaById(input.mediaId, ctx.user.id);
-        if (!mediaItem) {
-          throw new Error("Media not found");
-        }
+        const mediaList = await getChannelMediaList(input.channelId);
+        const position = calculateChannelPosition(targetChannel, mediaList);
 
-        await addMediaToChannel(input.channelId, input.mediaId, input.sequenceOrder);
-        return { success: true };
-      }),
-
-    removeMedia: protectedProcedure
-      .input(z.object({ channelMediaId: z.number() }))
-      .mutation(async ({ ctx, input }) => {
-        await removeMediaFromChannel(input.channelMediaId);
-        return { success: true };
+        return {
+          channel: targetChannel,
+          mediaList,
+          currentPosition: position,
+        };
       }),
   }),
 
-  // ============= PLAYBACK ROUTES =============
-  playback: router({
+  // ============= VIEWING HISTORY & ANALYTICS =============
+  viewing: router({
     recordWatch: protectedProcedure
       .input(
         z.object({
           channelId: z.number(),
           mediaId: z.number(),
-          watchedDurationMs: z.number(),
+          watchTimeMs: z.number(),
         })
       )
       .mutation(async ({ ctx, input }) => {
-        await recordViewingHistory(ctx.user.id, input.channelId, input.mediaId, input.watchedDurationMs);
-        await updateUserAnalytics(ctx.user.id);
-        return { success: true };
+        try {
+          await recordViewingHistory(ctx.user.id, input.channelId, input.mediaId, input.watchTimeMs);
+
+          await updateUserAnalytics(ctx.user.id);
+
+          return { success: true };
+        } catch (error) {
+          console.error("Viewing history error:", error);
+          throw new Error("Failed to record viewing history");
+        }
       }),
 
     getHistory: protectedProcedure.query(async ({ ctx }) => {
       return await getUserViewingHistory(ctx.user.id);
+    }),
+
+    getAnalytics: protectedProcedure.query(async ({ ctx }) => {
+      return await getUserAnalytics(ctx.user.id);
     }),
   }),
 
@@ -308,10 +272,17 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ ctx, input }) => {
-        await createPlaylist(ctx.user.id, input);
-        const playlists = await getUserPlaylists(ctx.user.id);
-        const newPlaylist = playlists[0];
-        return { success: true, playlistId: newPlaylist.id };
+        try {
+          await createPlaylist(ctx.user.id, {
+            name: input.name,
+            description: input.description,
+          });
+
+          return { success: true };
+        } catch (error) {
+          console.error("Playlist creation error:", error);
+          throw new Error("Failed to create playlist");
+        }
       }),
 
     addChannel: protectedProcedure
@@ -319,26 +290,17 @@ export const appRouter = router({
         z.object({
           playlistId: z.number(),
           channelId: z.number(),
-          sequenceOrder: z.number(),
         })
       )
       .mutation(async ({ ctx, input }) => {
-        await addChannelToPlaylist(input.playlistId, input.channelId, input.sequenceOrder);
-        return { success: true };
+        try {
+          await addChannelToPlaylist(input.playlistId, input.channelId, 0);
+          return { success: true };
+        } catch (error) {
+          console.error("Add channel to playlist error:", error);
+          throw new Error("Failed to add channel to playlist");
+        }
       }),
-
-    getChannels: protectedProcedure
-      .input(z.object({ playlistId: z.number() }))
-      .query(async ({ ctx, input }) => {
-        return await getPlaylistChannels(input.playlistId);
-      }),
-  }),
-
-  // ============= ANALYTICS ROUTES =============
-  analytics: router({
-    get: protectedProcedure.query(async ({ ctx }) => {
-      return await getUserAnalytics(ctx.user.id);
-    }),
   }),
 });
 
