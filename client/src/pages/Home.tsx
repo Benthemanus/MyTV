@@ -1,7 +1,6 @@
-import { useAuth } from "@/_core/hooks/useAuth";
+import { useDeviceAuth } from "@/contexts/DeviceAuthContext";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import { getLoginUrl } from "@/const";
 import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import ChannelGuide from "@/components/ChannelGuide";
@@ -9,7 +8,7 @@ import MediaPlayer from "@/components/MediaPlayer";
 import MediaUpload from "@/components/MediaUpload";
 
 export default function Home() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, isAuthenticated } = useDeviceAuth();
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
   const [showUpload, setShowUpload] = useState(false);
 
@@ -39,24 +38,12 @@ export default function Home() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <h1 className="text-4xl font-bold text-cyan-400 text-glow mb-4 font-mono">
-            [MYTV]
-          </h1>
-          <p className="text-foreground mb-8 font-mono">
-            PERSONAL CHANNEL SURFING EXPERIENCE
-          </p>
-          <p className="text-muted-foreground mb-8 font-mono text-sm">
-            Transform your media library into a simulated live TV experience
-          </p>
-          <a href={getLoginUrl()}>
-            <Button className="bg-cyan-400 text-black hover:bg-cyan-300 font-bold font-mono">
-              AUTHENTICATE SYSTEM
-            </Button>
-          </a>
+        <div className="text-center">
+          <Loader2 className="animate-spin mx-auto mb-4 text-cyan-400" size={48} />
+          <p className="text-cyan-400 font-mono text-glow">AUTHENTICATING DEVICE...</p>
         </div>
       </div>
     );

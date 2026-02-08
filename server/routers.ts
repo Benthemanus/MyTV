@@ -3,6 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router, protectedProcedure } from "./_core/trpc";
 import { z } from "zod";
+import { authenticateDevice } from "./device-auth";
 import {
   createMedia,
   getUserMedia,
@@ -33,6 +34,22 @@ export const appRouter = router({
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
+    
+    authenticateDevice: publicProcedure
+      .input(z.object({ deviceId: z.string() }))
+      .mutation(async ({ input }) => {
+        try {
+          const user = await authenticateDevice(input.deviceId);
+          return {
+            success: true,
+            user,
+          };
+        } catch (error) {
+          console.error("Device authentication error:", error);
+          throw new Error("Failed to authenticate device");
+        }
+      }),
+
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });

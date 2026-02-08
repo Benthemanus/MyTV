@@ -4,6 +4,7 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { DeviceAuthProvider } from "./contexts/DeviceAuthContext";
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 
@@ -32,10 +33,12 @@ function App() {
         defaultTheme="light"
         // switchable
       >
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
+        <DeviceAuthProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </DeviceAuthProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );

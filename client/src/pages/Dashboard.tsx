@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "@/_core/hooks/useAuth";
+import { useDeviceAuth } from "@/contexts/DeviceAuthContext";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -10,7 +10,7 @@ import MediaUpload from "@/components/MediaUpload";
 type TabType = "analytics" | "channels" | "upload";
 
 export default function Dashboard() {
-  const { user, loading } = useAuth();
+  const { user, loading } = useDeviceAuth();
   const [activeTab, setActiveTab] = useState<TabType>("analytics");
   const { data: channels, refetch: refetchChannels } = trpc.channels.list.useQuery();
 

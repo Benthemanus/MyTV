@@ -58,3 +58,12 @@
 - [ ] End-to-end testing of channel surfing
 - [ ] Performance optimization
 - [ ] Final checkpoint and deployment
+
+
+## Authentication Overhaul
+- [x] Implement device-based automatic authentication
+- [x] Generate and store unique device ID in localStorage
+- [x] Create anonymous user endpoint for device-based login
+- [x] Remove OAuth login page and redirect
+- [x] Update Home page to skip login and go directly to app
+- [x] Test automatic authentication flow
