@@ -71,6 +71,11 @@ export default function Home() {
             [MYTV]
           </h1>
           <div className="flex gap-4">
+            <a href="/dashboard">
+              <Button className="bg-pink-500 text-white hover:bg-pink-400 font-bold font-mono">
+                DASHBOARD
+              </Button>
+            </a>
             <Button
               onClick={() => setShowUpload(!showUpload)}
               className="bg-cyan-400 text-black hover:bg-cyan-300 font-bold font-mono"

@@ -13,7 +13,7 @@
 
 ## Media Management
 - [x] Media upload interface with metadata extraction
-- [ ] S3 file upload and storage (backend ready, frontend integration needed)
+- [x] S3 file upload and storage (backend ready, enhanced frontend with duration extraction)
 - [x] Media metadata storage (title, duration, file type, S3 URL)
 - [x] Media deletion and management endpoints
 - [x] Support for video and audio file types
@@ -32,7 +32,7 @@
 - [x] Channel surfing UI with smooth transitions
 - [x] Video/audio player with timeline sync
 - [x] Media upload form with drag-and-drop
-- [ ] Channel management dashboard
+- [x] Channel management dashboard
 - [x] Responsive design (desktop primary, mobile support)
 
 ## Playback & Timeline
