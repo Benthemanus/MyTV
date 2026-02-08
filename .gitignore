@@ -108,3 +108,22 @@ temp/
 
 # Webdev artifacts (checkpoint zips, migrations, etc.)
 .webdev/
+
+# Media files (too large for git)
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.aac
+
+# Screenshots and recordings
+screenshots/
+recordings/
+
+# GitHub sync status
+.github-sync-status.txt
