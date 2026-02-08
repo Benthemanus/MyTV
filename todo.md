@@ -67,3 +67,8 @@
 - [x] Remove OAuth login page and redirect
 - [x] Update Home page to skip login and go directly to app
 - [x] Test automatic authentication flow
+
+## Bug Fixes
+- [x] Remove OAuth redirect logic from main.tsx
+- [x] Disable OAuth error handling that redirects to login
+- [x] Ensure device auth is only authentication method
